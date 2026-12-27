@@ -1,0 +1,58 @@
+name: Compilar PC (Windows)
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'projeto-pc.zip'
+      - '.github/workflows/build-pc.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descompactar projeto
+        shell: pwsh
+        run: Expand-Archive -Path projeto-pc.zip -DestinationPath src -Force
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Definir versão
+        working-directory: src
+        run: node ci-versao.js
+
+      - name: Instalar dependências
+        working-directory: src
+        run: npm install --no-audit --no-fund
+
+      - name: Compilar instalador
+        working-directory: src
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npm run dist
+
+      - name: Publicar em Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.${{ github.run_number }}
+          name: Trilha Sonora PC
+          make_latest: 'true'
+          fail_on_unmatched_files: true
+          files: |
+            src/dist/*.exe
+            src/dist/*.exe.blockmap
+            src/dist/latest.yml
+
+      - name: Guardar também como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrilhaSonora-Setup
+          path: src/dist/*.exe
